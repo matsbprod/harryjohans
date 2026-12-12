@@ -21,7 +21,7 @@ const REPO = process.env.M3D_REPO || "matsbprod/marga-3d";
 const BRANCH = "main";
 const MAX_CHUNK = 5 * 1024 * 1024;
 const MAX_TOTAL = 95 * 1024 * 1024;
-const ALLOWED_EXT = ["step", "stp", "iges", "igs", "brep", "brp"];
+const ALLOWED_EXT = ["step", "stp", "iges", "igs", "brep", "brp", "3dm"];
 const LAYER_COLORS = ["#8A9BA8", "#B5574A", "#5B7F6E", "#C9A84C", "#5A7A8A", "#7A5E8A", "#8A6A4A", "#3D5F80"];
 
 const cors = {
@@ -150,7 +150,7 @@ export default async function handler(req) {
       const fileName = cleanFile(b.fileName);
       const ext = (fileName.split(".").pop() || "").toLowerCase();
       if (!/^[a-z0-9-]{8,64}$/i.test(id) || !Number.isInteger(n) || n < 1 || n > 40) return json({ error: "Invalid upload" }, 400);
-      if (!fileName || !ALLOWED_EXT.includes(ext)) return json({ error: "Only STEP, IGES and BREP files can be uploaded" }, 400);
+      if (!fileName || !ALLOWED_EXT.includes(ext)) return json({ error: "Only STEP, IGES, BREP and 3DM files can be uploaded" }, 400);
       const ups = getStore({ name: "m3d-uploads", consistency: "strong" });
       const parts = []; let total = 0;
       for (let i = 0; i < n; i++) {
