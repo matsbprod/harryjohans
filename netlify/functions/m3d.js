@@ -70,7 +70,7 @@ async function filesUnder(prefix) {
 // ── Listan ──
 const store = () => getStore({ name: "m3d", consistency: "strong" });
 function emptyManifest() {
-  return { version: 0, updatedAt: null, layers: [{ id: "l-default", name: "Allmänt", color: LAYER_COLORS[0] }], parts: [], log: [] };
+  return { version: 0, updatedAt: null, layers: [{ id: "l-default", name: "General", color: LAYER_COLORS[0] }], parts: [], log: [] };
 }
 async function loadManifest() {
   const m = await store().get("manifest", { type: "json" });
@@ -79,7 +79,7 @@ async function loadManifest() {
 async function saveManifest(m, who, what) {
   m.version = (m.version || 0) + 1;
   m.updatedAt = new Date().toISOString();
-  if (what) m.log = [{ at: m.updatedAt, by: cleanName(who) || "Okänd", what }, ...(m.log || [])].slice(0, 200);
+  if (what) m.log = [{ at: m.updatedAt, by: cleanName(who) || "Unknown", what }, ...(m.log || [])].slice(0, 200);
   await store().setJSON("manifest", m);
   return m;
 }
@@ -88,19 +88,19 @@ const manifestEntry = m => ({ path: "manifest.json", mode: "100644", type: "blob
 // ── Ändringar ──
 const OPS = {
   addLayer(m, b) {
-    const name = cleanName(b.name) || "Nytt lager";
+    const name = cleanName(b.name) || "New layer";
     const used = new Set(m.layers.map(l => l.color));
     const layer = { id: newId("l-"), name, color: b.color || LAYER_COLORS.find(c => !used.has(c)) || LAYER_COLORS[m.layers.length % LAYER_COLORS.length] };
     m.layers.push(layer);
-    return `Skapade lagret ${name}`;
+    return `Created layer ${name}`;
   },
   updateLayer(m, b) {
     const l = m.layers.find(x => x.id === b.id);
-    if (!l) throw Object.assign(new Error("Lagret finns inte längre"), { status: 404 });
+    if (!l) throw Object.assign(new Error("The layer no longer exists"), { status: 404 });
     const p = b.patch || {}, was = l.name;
     if (p.name != null) l.name = cleanName(p.name) || l.name;
     if (p.color && /^#[0-9a-f]{6}$/i.test(p.color)) l.color = p.color;
-    return p.name != null && was !== l.name ? `Bytte namn på lagret ${was} till ${l.name}` : `Ändrade lagret ${l.name}`;
+    return p.name != null && was !== l.name ? `Renamed layer ${was} to ${l.name}` : `Changed layer ${l.name}`;
   },
   moveLayer(m, b) {
     const i = m.layers.findIndex(x => x.id === b.id), j = i + (b.dir < 0 ? -1 : 1);
@@ -110,21 +110,21 @@ const OPS = {
   },
   updatePart(m, b) {
     const pt = m.parts.find(x => x.id === b.id);
-    if (!pt) throw Object.assign(new Error("Delen finns inte längre"), { status: 404 });
+    if (!pt) throw Object.assign(new Error("The part no longer exists"), { status: 404 });
     const p = b.patch || {}, was = pt.name;
     if (p.name != null) pt.name = cleanName(p.name) || pt.name;
     if (p.layerId && m.layers.some(l => l.id === p.layerId)) pt.layerId = p.layerId;
     if (p.color === null || (p.color && /^#[0-9a-f]{6}$/i.test(p.color))) pt.color = p.color;
     if (p.note != null) pt.note = String(p.note).slice(0, 2000);
-    if (p.layerId) return `Flyttade ${pt.name} till ${(m.layers.find(l => l.id === pt.layerId) || {}).name}`;
-    return p.name != null && was !== pt.name ? `Bytte namn på ${was} till ${pt.name}` : `Ändrade ${pt.name}`;
+    if (p.layerId) return `Moved ${pt.name} to ${(m.layers.find(l => l.id === pt.layerId) || {}).name}`;
+    return p.name != null && was !== pt.name ? `Renamed ${was} to ${pt.name}` : `Changed ${pt.name}`;
   },
 };
 
 export default async function handler(req) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  if (!process.env.M3D_PASSWORD) return json({ error: "M3D_PASSWORD saknas på Netlify" }, 500);
-  if (req.headers.get("x-m3d-password") !== process.env.M3D_PASSWORD) return json({ error: "Fel lösenord" }, 401);
+  if (!process.env.M3D_PASSWORD) return json({ error: "M3D_PASSWORD is missing on Netlify" }, 500);
+  if (req.headers.get("x-m3d-password") !== process.env.M3D_PASSWORD) return json({ error: "Wrong password" }, 401);
   const url = new URL(req.url);
 
   try {
@@ -133,15 +133,15 @@ export default async function handler(req) {
     // ── 1. En bit av en uppladdning ──
     if (req.method === "PUT" && url.searchParams.get("upload")) {
       const id = url.searchParams.get("upload"), i = Number(url.searchParams.get("i"));
-      if (!/^[a-z0-9-]{8,64}$/i.test(id) || !Number.isInteger(i) || i < 0 || i > 40) return json({ error: "Ogiltig uppladdning" }, 400);
+      if (!/^[a-z0-9-]{8,64}$/i.test(id) || !Number.isInteger(i) || i < 0 || i > 40) return json({ error: "Invalid upload" }, 400);
       const buf = await req.arrayBuffer();
-      if (!buf.byteLength || buf.byteLength > MAX_CHUNK) return json({ error: "Biten är tom eller för stor" }, 413);
+      if (!buf.byteLength || buf.byteLength > MAX_CHUNK) return json({ error: "Chunk is empty or too large" }, 413);
       await getStore({ name: "m3d-uploads", consistency: "strong" }).set(`${id}/${i}`, buf);
       return json({ ok: true, i });
     }
 
-    if (req.method !== "POST") return json({ error: "Metoden stöds inte" }, 405);
-    if (!token()) return json({ error: "M3D_GITHUB_TOKEN saknas på Netlify" }, 500);
+    if (req.method !== "POST") return json({ error: "Method not supported" }, 405);
+    if (!token()) return json({ error: "M3D_GITHUB_TOKEN is missing on Netlify" }, 500);
 
     // ── 2. Sätt ihop, committa och lägg till delen ──
     if (url.searchParams.get("commit")) {
@@ -149,37 +149,37 @@ export default async function handler(req) {
       const b = await req.json().catch(() => ({}));
       const fileName = cleanFile(b.fileName);
       const ext = (fileName.split(".").pop() || "").toLowerCase();
-      if (!/^[a-z0-9-]{8,64}$/i.test(id) || !Number.isInteger(n) || n < 1 || n > 40) return json({ error: "Ogiltig uppladdning" }, 400);
-      if (!fileName || !ALLOWED_EXT.includes(ext)) return json({ error: "Bara STEP-, IGES- och BREP-filer kan laddas upp" }, 400);
+      if (!/^[a-z0-9-]{8,64}$/i.test(id) || !Number.isInteger(n) || n < 1 || n > 40) return json({ error: "Invalid upload" }, 400);
+      if (!fileName || !ALLOWED_EXT.includes(ext)) return json({ error: "Only STEP, IGES and BREP files can be uploaded" }, 400);
       const ups = getStore({ name: "m3d-uploads", consistency: "strong" });
       const parts = []; let total = 0;
       for (let i = 0; i < n; i++) {
         const part = await ups.get(`${id}/${i}`, { type: "arrayBuffer" });
-        if (!part) return json({ error: `Bit ${i + 1} av ${n} saknas — försök igen` }, 409);
+        if (!part) return json({ error: `Chunk ${i + 1} of ${n} is missing — please try again` }, 409);
         parts.push(Buffer.from(part)); total += part.byteLength;
-        if (total > MAX_TOTAL) return json({ error: "Filen är större än 95 MB" }, 413);
+        if (total > MAX_TOTAL) return json({ error: "The file is larger than 95 MB" }, 413);
       }
       const m = await loadManifest();
       const replacing = b.replaceId ? m.parts.find(p => p.id === b.replaceId) : null;
-      if (b.replaceId && !replacing) return json({ error: "Delen som skulle ersättas finns inte längre" }, 404);
+      if (b.replaceId && !replacing) return json({ error: "The part to replace no longer exists" }, 404);
       const partId = replacing ? replacing.id : newId("p-");
       const path = `parts/${partId}/${fileName}`;
       const blob = await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: Buffer.concat(parts).toString("base64"), encoding: "base64" }) });
 
       const layerId = m.layers.some(l => l.id === b.layerId) ? b.layerId : (replacing ? replacing.layerId : m.layers[0].id);
-      const now = new Date().toISOString(), by = cleanName(b.by) || "Okänd";
+      const now = new Date().toISOString(), by = cleanName(b.by) || "Unknown";
       let what, entries;
       if (replacing) {
         const oldPath = replacing.file.path;
         replacing.file = { path, name: fileName, size: total, ext, sha: blob.sha };
         replacing.updatedAt = now; replacing.updatedBy = by;
-        what = `Ersatte filen för ${replacing.name}`;
+        what = `Replaced the file of ${replacing.name}`;
         entries = [{ path, mode: "100644", type: "blob", sha: blob.sha }];
         if (oldPath !== path) entries.push({ path: oldPath, mode: "100644", type: "blob", sha: null });
       } else {
         const name = cleanName(b.name) || fileName.replace(/\.[^.]+$/, "");
         m.parts.push({ id: partId, name, layerId, color: null, note: "", file: { path, name: fileName, size: total, ext, sha: blob.sha }, addedBy: by, addedAt: now });
-        what = `Lade till ${name}`;
+        what = `Added ${name}`;
         entries = [{ path, mode: "100644", type: "blob", sha: blob.sha }];
       }
       const saved = await saveManifest(m, by, what);
@@ -190,7 +190,7 @@ export default async function handler(req) {
 
     // ── 3. Ändringar i listan ──
     const b = await req.json().catch(() => ({}));
-    const by = cleanName(b.by) || "Okänd";
+    const by = cleanName(b.by) || "Unknown";
     const m = await loadManifest();
 
     if (b.op === "deletePart" || b.op === "deleteLayer") {
@@ -199,15 +199,15 @@ export default async function handler(req) {
         const pt = m.parts.find(p => p.id === b.id);
         if (!pt) return json({ manifest: m });
         gone = [pt];
-        what = `Tog bort ${pt.name}`;
+        what = `Deleted ${pt.name}`;
       } else {
         const l = m.layers.find(x => x.id === b.id);
         if (!l) return json({ manifest: m });
-        if (m.layers.length === 1) return json({ error: "Det sista lagret kan inte tas bort" }, 400);
+        if (m.layers.length === 1) return json({ error: "The last layer cannot be deleted" }, 400);
         gone = m.parts.filter(p => p.layerId === l.id);
-        if (gone.length && !b.withParts) return json({ error: "Lagret innehåller delar" }, 409);
+        if (gone.length && !b.withParts) return json({ error: "The layer contains parts" }, 409);
         m.layers = m.layers.filter(x => x.id !== l.id);
-        what = gone.length ? `Tog bort lagret ${l.name} med ${gone.length} delar` : `Tog bort lagret ${l.name}`;
+        what = gone.length ? `Deleted layer ${l.name} with ${gone.length} parts` : `Deleted layer ${l.name}`;
       }
       const ids = new Set(gone.map(p => p.id));
       m.parts = m.parts.filter(p => !ids.has(p.id));
@@ -221,11 +221,11 @@ export default async function handler(req) {
     }
 
     const fn = OPS[b.op];
-    if (!fn) return json({ error: "Okänd åtgärd" }, 400);
+    if (!fn) return json({ error: "Unknown operation" }, 400);
     const what = fn(m, b);
     return json({ manifest: await saveManifest(m, by, what) });
   } catch (e) {
-    if (e.status === 404 && /Not Found/i.test(e.message)) return json({ error: `GitHub-repot ${REPO} hittas inte — finns det, och har token åtkomst till det?` }, 502);
+    if (e.status === 404 && /Not Found/i.test(e.message)) return json({ error: `GitHub repository ${REPO} not found — does it exist, and does the token have access to it?` }, 502);
     return json({ error: e.message }, e.status && e.status < 500 ? (e.status === 401 ? 403 : e.status) : 502);
   }
 }
