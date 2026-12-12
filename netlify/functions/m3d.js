@@ -22,6 +22,10 @@ const BRANCH = "main";
 const MAX_CHUNK = 5 * 1024 * 1024;
 const MAX_TOTAL = 95 * 1024 * 1024;
 const ALLOWED_EXT = ["step", "stp", "iges", "igs", "brep", "brp", "3dm"];
+// Formats that belong together (a .stp replaces a .step and so on)
+const FMT = e => ({ stp: "step", step: "step", igs: "iges", iges: "iges", brp: "brep", brep: "brep", "3dm": "3dm" }[e] || e);
+const allFiles = p => [p.file, ...(p.extras || [])].filter(Boolean);
+const MAX_STRUCTURE = 300 * 1024;
 const LAYER_COLORS = ["#8A9BA8", "#B5574A", "#5B7F6E", "#C9A84C", "#5A7A8A", "#7A5E8A", "#8A6A4A", "#3D5F80"];
 
 const cors = {
@@ -160,16 +164,28 @@ export default async function handler(req) {
         if (total > MAX_TOTAL) return json({ error: "The file is larger than 95 MB" }, 413);
       }
       const m = await loadManifest();
-      const replacing = b.replaceId ? m.parts.find(p => p.id === b.replaceId) : null;
+      // attachTo: add this file as another format of an existing part (or replace the file of that format)
+      let attachTo = b.attachTo ? m.parts.find(p => p.id === b.attachTo) : null;
+      if (b.attachTo && !attachTo) return json({ error: "The part no longer exists" }, 404);
+      let replacing = b.replaceId ? m.parts.find(p => p.id === b.replaceId) : null;
       if (b.replaceId && !replacing) return json({ error: "The part to replace no longer exists" }, 404);
-      const partId = replacing ? replacing.id : newId("p-");
+      if (attachTo && FMT(attachTo.file.ext) === FMT(ext)) { replacing = attachTo; attachTo = null; }   // same format as the displayed file = new version
+      const partId = replacing ? replacing.id : attachTo ? attachTo.id : newId("p-");
       const path = `parts/${partId}/${fileName}`;
       const blob = await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: Buffer.concat(parts).toString("base64"), encoding: "base64" }) });
 
       const layerId = m.layers.some(l => l.id === b.layerId) ? b.layerId : (replacing ? replacing.layerId : m.layers[0].id);
       const now = new Date().toISOString(), by = cleanName(b.by) || "Unknown";
       let what, entries;
-      if (replacing) {
+      if (attachTo) {
+        const old = (attachTo.extras || []).find(f => FMT(f.ext) === FMT(ext));
+        attachTo.extras = (attachTo.extras || []).filter(f => f !== old);
+        attachTo.extras.push({ path, name: fileName, size: total, ext, sha: blob.sha });
+        attachTo.updatedAt = now; attachTo.updatedBy = by;
+        what = old ? `Replaced the ${ext.toUpperCase()} file of ${attachTo.name}` : `Added a ${ext.toUpperCase()} file to ${attachTo.name}`;
+        entries = [{ path, mode: "100644", type: "blob", sha: blob.sha }];
+        if (old && old.path !== path) entries.push({ path: old.path, mode: "100644", type: "blob", sha: null });
+      } else if (replacing) {
         const oldPath = replacing.file.path;
         replacing.file = { path, name: fileName, size: total, ext, sha: blob.sha };
         replacing.updatedAt = now; replacing.updatedBy = by;
@@ -218,6 +234,35 @@ export default async function handler(req) {
         await commitEntries([...files.map(path => ({ path, mode: "100644", type: "blob", sha: null })), manifestEntry(saved)], `${what} (${by})`);
       }
       return json({ manifest: saved });
+    }
+
+    if (b.op === "removeFile") {
+      const pt = m.parts.find(p => p.id === b.id);
+      if (!pt) return json({ manifest: m });
+      const f = (pt.extras || []).find(x => x.path === b.path);
+      if (!f) return json({ error: "Only an extra format can be removed — delete the part to remove its displayed file" }, 400);
+      pt.extras = pt.extras.filter(x => x !== f);
+      const saved = await saveManifest(m, by, `Removed the ${f.ext.toUpperCase()} file of ${pt.name}`);
+      await commitEntries([{ path: f.path, mode: "100644", type: "blob", sha: null }, manifestEntry(saved)], `Removed ${f.name} (${by})`);
+      return json({ manifest: saved });
+    }
+    if (b.op === "setPrimary") {
+      const pt = m.parts.find(p => p.id === b.id);
+      if (!pt) return json({ error: "The part no longer exists" }, 404);
+      const f = (pt.extras || []).find(x => x.path === b.path);
+      if (!f) return json({ manifest: m });
+      pt.extras = [pt.file, ...pt.extras.filter(x => x !== f)];
+      pt.file = f;
+      pt.structure = null;   // the structure belongs to the displayed file
+      return json({ manifest: await saveManifest(m, by, `Shows ${pt.name} from its ${f.ext.toUpperCase()} file`) });
+    }
+    if (b.op === "setStructure") {
+      const pt = m.parts.find(p => p.id === b.id);
+      if (!pt) return json({ error: "The part no longer exists" }, 404);
+      if (b.structure != null && (!Array.isArray(b.structure) || JSON.stringify(b.structure).length > MAX_STRUCTURE)) return json({ error: "Invalid structure" }, 400);
+      pt.structure = b.structure || null;
+      pt.structureSha = b.structure ? pt.file.sha : null;
+      return json({ manifest: await saveManifest(m, by, b.structure ? `Rearranged the structure of ${pt.name}` : `Reset the structure of ${pt.name}`) });
     }
 
     const fn = OPS[b.op];
