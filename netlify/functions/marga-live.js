@@ -3,6 +3,9 @@
 // Själva bilden går direkt mellan webbläsarna — här byts bara anslutningsuppgifter (SDP).
 //
 //   GET  /api/marga-live                       → { live, name, startedAt }   (för knappen "Titta")
+//   GET  /api/marga-live?ice=1                 → { iceServers }  korttidsuppgifter till Cloudflares TURN-relä,
+//        som tar bilden via Cloudflare när en brandvägg stoppar direktanslutningen (port 443/TLS fungerar nästan överallt).
+//        Kräver CF_TURN_KEY_ID och CF_TURN_API_TOKEN; utan dem används bara STUN (som förut).
 //   POST /api/marga-live { op, ... }
 //        start      { hostId, name }            den som delar börjar
 //        hostPoll   { hostId }                  → { viewers: [{ vid, name, answer }] }   (håller delningen vid liv)
@@ -43,6 +46,23 @@ export default async function handler(req) {
   if (req.headers.get("x-marga-password") !== process.env.MARGA_PASSWORD) return json({ error: "Unauthorized" }, 401);
   const st = store();
 
+  if (req.method === "GET" && new URL(req.url).searchParams.get("ice")) {
+    const keyId = process.env.CF_TURN_KEY_ID, tok = process.env.CF_TURN_API_TOKEN;
+    if (!keyId || !tok) return json({ iceServers: null, turn: false });
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${keyId}/credentials/generate-ice-servers`, {
+        method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: JSON.stringify({ ttl: 6 * 3600 }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ iceServers: null, turn: false, error: `Cloudflare TURN: HTTP ${r.status}` });
+      let list = Array.isArray(d.iceServers) ? d.iceServers : d.iceServers ? [d.iceServers] : [];
+      // port 53 blockeras av webbläsare och ger bara fördröjning — ta bort den
+      list = list.map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
+      return json({ iceServers: list, turn: list.some(s => s.urls.some(u => /^turns?:/.test(u))) });
+    } catch (e) {
+      return json({ iceServers: null, turn: false, error: e.message });
+    }
+  }
   if (req.method === "GET") {
     const r = await room(st);
     return json(r ? { live: true, name: r.name, startedAt: r.startedAt } : { live: false });
