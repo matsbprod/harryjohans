@@ -9,6 +9,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Tillfälligt dolda menylänkar (Harry, 3D-scenen) — ta bort
+       class="temp-hidden" i HTML:en när de ska visas igen. */
+    .temp-hidden { display: none !important; }
+  </style>
 </head>
 <body>
 
@@ -17,10 +22,10 @@
   <div class="nav-links">
     <a href="#" onclick="window.scrollTo(0,0);return false">Hem</a>
     <a href="#filmen">Filmen</a>
-    <a href="#harry">Harry</a>
-    <a href="viewer.html">3D-scenen</a>
+    <!-- Dolda tillfälligt (ta bort class="temp-hidden" för att visa igen) -->
+    <a href="#harry" class="temp-hidden">Harry</a>
+    <a href="viewer.html" class="temp-hidden">3D-scenen</a>
     <a href="#material">Materialet</a>
-    <a href="moodboard.html">Moodboard</a>
     <a href="bilder.html">Bilder</a>
     <a href="#kontakt">Kontakt</a>
   </div>
@@ -57,7 +62,117 @@
     </p>
     <div class="hero-btns reveal d3">
       <a href="#filmen" class="btn btn-fill">Om filmen</a>
-      <a href="viewer.html" class="btn">Utforska 3D-scenen</a>
+      <a href="viewer.html" class="btn temp-hidden">Utforska 3D-scenen</a>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════
+     PREMIÄR — filmvisning 18 februari 2027
+     ═══════════════════════════════════════════════════════ -->
+<style>
+  .premiere {
+    border-top: 1px solid rgba(61,106,143,.2);
+    border-bottom: 1px solid rgba(61,106,143,.2);
+    background: var(--card-dark);
+    padding: 4.5rem var(--pad);
+  }
+  .premiere-inner {
+    max-width: var(--max-w);
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .premiere-inner { grid-template-columns: 1fr; }
+  }
+  .premiere-date {
+    font-family: "Archivo", sans-serif;
+    font-weight: 500; font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+    color: var(--white); margin: .5rem 0 .2rem;
+    text-transform: uppercase; letter-spacing: .01em;
+  }
+  .premiere-place {
+    font-family: sans-serif; font-size: .78rem;
+    letter-spacing: .2em; text-transform: uppercase;
+    color: var(--grey); margin-bottom: 1.6rem;
+  }
+  .premiere ul {
+    list-style: none; margin: 0 0 1.6rem;
+  }
+  .premiere ul li {
+    position: relative; padding-left: 1.3rem;
+    margin-bottom: .9rem;
+    font-size: 1.05rem; line-height: 1.6; color: var(--white-dim);
+  }
+  .premiere ul li::before {
+    content: ''; position: absolute; left: 0; top: .55em;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--blue-hover);
+  }
+  .premiere-note {
+    font-style: italic; color: var(--white-dim);
+    border-top: 1px solid rgba(61,106,143,.2);
+    padding-top: 1.4rem; margin-top: 1.4rem;
+  }
+  .premiere-ticket {
+    background: var(--card);
+    border: 1px solid rgba(61,106,143,.25);
+    padding: 2.2rem;
+  }
+  .premiere-ticket h3 {
+    font-family: "Archivo", sans-serif; font-weight: 300;
+    font-size: 1.2rem; color: var(--white); margin-bottom: .6rem;
+  }
+  .premiere-ticket p {
+    font-size: .95rem; color: var(--white-dim); margin-bottom: 1.6rem;
+  }
+  .swish-btn {
+    display: inline-flex; align-items: center; gap: .7rem;
+    font-family: sans-serif; font-size: .78rem;
+    letter-spacing: .14em; text-transform: uppercase;
+    padding: .85rem 1.6rem;
+    background: var(--blue-deep);
+    border: 1px solid var(--blue);
+    color: var(--white);
+    transition: background .25s, border-color .25s;
+  }
+  .swish-btn:hover { background: var(--blue); }
+  .swish-btn img { height: 1.8rem; width: auto; display: block; }
+  .swish-btn.swish-soon {
+    opacity: .55;
+    cursor: default;
+    pointer-events: none;
+  }
+  .premiere-ticket-note {
+    margin-top: 1.2rem; font-size: .82rem; color: var(--grey);
+  }
+</style>
+<section class="premiere">
+  <div class="premiere-inner">
+    <div class="reveal d1">
+      <p class="lbl">Filmpremiär</p>
+      <p class="premiere-date">18 februari 2027</p>
+      <p class="premiere-place">Nya Djurgårdsvarvet</p>
+      <ul>
+        <li>Harry Johans föddes 1938 på Sottunga, en liten ö i den åländska skärgården, och lärde sig hantverket av morbror Elis redan som barn. På 1950-talet kom han till Stockholm — egentligen på väg till Australien — och blev kvar. Sedan början av 60-talet har han renoverat några av Sveriges finaste träbåtar.</li>
+        <li>Filmen följer Harry från Åland till verkstaden i Hammarbyhamnen, med intervjuer, hans egna 8 mm-filmer och berättelser om ett hantverk som förts vidare till nya generationer.</li>
+      </ul>
+      <p class="premiere-note">Filmen publiceras i kapitel på harryjohans.se under hösten 2026. DVD kan beställas.</p>
+    </div>
+    <div class="premiere-ticket reveal d2">
+      <h3>Boka plats till premiärvisningen</h3>
+      <p>Betala enklast med Swish. Ange namn och antal platser i meddelandefältet.</p>
+      <!-- Swish-länken aktiveras när nummer + pris är klara:
+           byt href till https://app.swish.nu/1/p/sw/?sw=NUMMER&amt=PRIS&cur=SEK&msg=Premi%C3%A4rbiljett&edit=amt,msg
+           och ta bort class="swish-soon" samt href="#" nedan. -->
+      <a href="#" class="swish-btn swish-soon" aria-disabled="true" onclick="return false">
+        <img src="img/Swish.png" alt="">
+        Betala med Swish
+      </a>
+      <p class="premiere-ticket-note">Swish-nummer och pris läggs till inom kort.</p>
     </div>
   </div>
 </section>
@@ -528,15 +643,15 @@
         <h4>Filmen</h4>
         <ul>
           <li><a href="#filmen">Om filmen</a></li>
-          <li><a href="#harry">Harry</a></li>
+          <li class="temp-hidden"><a href="#harry">Harry</a></li>
           <li><a href="#material">Materialet</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h4>Utforska</h4>
         <ul>
-          <li><a href="viewer.html">3D-scenen</a></li>
-          <li><a href="moodboard.html">Moodboard</a></li>
+          <li class="temp-hidden"><a href="viewer.html">3D-scenen</a></li>
+          <li><a href="bilder.html">Bilder</a></li>
           <li><a href="#kontakt">Kontakt</a></li>
         </ul>
       </div>
